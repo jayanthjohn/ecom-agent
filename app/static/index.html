@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-Commerce Support Agent</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0d0d0d;
+    --surface:   #141414;
+    --card:      #1c1c1c;
+    --border:    #2a2a2a;
+    --hover:     #252525;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --accent:    #3b82f6;
+    --success:   #22c55e;
+    --error:     #ef4444;
+    --user-bg:   #1e3a5f;
+    --agent-bg:  #1c1c1c;
+    --radius:    8px;
+  }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    height: 100vh;
+    gap: 0;
+  }
+
+  /* ── LEFT PANEL ── */
+  .chat-panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .chat-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .chat-header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .chat-header p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .quick-actions {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .quick-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+
+  .quick-btn:hover { background: var(--hover); border-color: #3a3a3a; }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .empty-chat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    gap: 8px;
+    text-align: center;
+  }
+
+  .empty-chat svg { opacity: 0.3; }
+
+  .empty-chat p { font-size: 13px; }
+
+  .message { display: flex; align-items: flex-end; gap: 8px; }
+
+  .message.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+    letter-spacing: 0.5px;
+  }
+
+  .message.user .avatar { background: #374151; }
+
+  .bubble {
+    max-width: 75%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    word-break: break-word;
+  }
+
+  .message.agent .bubble {
+    background: var(--agent-bg);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+
+  .message.user .bubble {
+    background: var(--user-bg);
+    border: 1px solid #2d4a7a;
+    border-bottom-right-radius: 4px;
+  }
+
+  .bubble strong { color: #93c5fd; }
+  .bubble em { color: #a5b4fc; font-style: normal; }
+  .bubble code { font-family: "SF Mono", monospace; font-size: 12px; background: #0f172a; padding: 1px 5px; border-radius: 3px; }
+
+  .bubble.error { background: #1a0f0f; border-color: #5a1a1a; color: #fca5a5; }
+
+  /* typing indicator */
+  .typing-indicator {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 14px;
+    height: 42px;
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: bounce 1.3s ease-in-out infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.18s; }
+  .dot:nth-child(3) { animation-delay: 0.36s; }
+
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-5px); opacity: 1; }
+  }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+
+  #userInput {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 10px 14px;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  #userInput:focus { border-color: var(--accent); }
+  #userInput::placeholder { color: var(--muted); }
+  #userInput:disabled { opacity: 0.5; }
+
+  .send-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius);
+    color: #fff;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+
+  .send-btn:hover:not(:disabled) { opacity: 0.85; }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── RIGHT PANEL ── */
+  .metrics-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .metrics-header {
+    padding: 20px 16px 14px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .metrics-header h2 {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+  }
+
+  .metrics-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .metrics-scroll::-webkit-scrollbar { width: 4px; }
+  .metrics-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* empty state */
+  .empty-metrics {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    color: var(--muted);
+    gap: 8px;
+    text-align: center;
+  }
+
+  .empty-metrics svg { opacity: 0.25; }
+  .empty-metrics p { font-size: 12px; }
+
+  /* metric cards */
+  .metric-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    animation: cardIn 0.3s ease both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .metric-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .metric-row .metric-card { margin-bottom: 0; }
+
+  .metric-label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .metric-sub { font-size: 10px; color: #475569; text-transform: none; letter-spacing: 0; }
+
+  .metric-value {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .metric-value.mono { font-family: "SF Mono", "Fira Code", monospace; font-size: 15px; }
+  .metric-value.small { font-size: 11px; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .agent-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #0f1f35;
+    border: 1px solid #1e3a5f;
+    color: #93c5fd;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: "SF Mono", monospace;
+  }
+
+  .agent-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #3b82f6;
+    flex-shrink: 0;
+  }
+
+  .badge-success { background: #052e16; color: var(--success); border: 1px solid #166534; }
+  .badge-error   { background: #1a0a0a; color: var(--error);   border: 1px solid #7f1d1d; }
+
+  /* token bars */
+  .token-bars { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
+
+  .token-bar-row { display: flex; flex-direction: column; gap: 3px; }
+
+  .token-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .token-bar-label span { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .token-track {
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .token-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.6s ease;
+  }
+
+  .token-fill.input  { background: #3b82f6; }
+  .token-fill.output { background: #22c55e; }
+
+  /* tool trace */
+  .trace-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+
+  .trace-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    padding: 6px 8px;
+    background: var(--bg);
+    border-radius: 5px;
+    border-left: 2px solid var(--accent);
+  }
+
+  .step-num {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 14px;
+    text-align: right;
+  }
+
+  .step-tool { flex: 1; font-family: "SF Mono", monospace; color: #93c5fd; }
+
+  .step-ms {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--border);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-trace { color: var(--muted); font-size: 12px; font-style: italic; }
+
+  /* session history */
+  .history-section {
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    padding: 10px 12px;
+    background: var(--surface);
+  }
+
+  .history-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .history-list { display: flex; flex-direction: column; gap: 4px; }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    cursor: default;
+  }
+
+  .history-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .history-dot.ok  { background: var(--success); }
+  .history-dot.err { background: var(--error); }
+
+  .history-id { font-family: "SF Mono", monospace; color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .history-cost { color: var(--muted); }
+  .history-time { color: var(--muted); }
+
+  /* skeleton */
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position:  400px 0; }
+  }
+
+  .skeleton-card {
+    height: 68px;
+    border-radius: var(--radius);
+    background: linear-gradient(90deg, var(--card) 25%, #242424 50%, var(--card) 75%);
+    background-size: 800px 100%;
+    animation: shimmer 1.4s infinite;
+    margin-bottom: 8px;
+  }
+
+  .skeleton-card.short { height: 52px; }
+  .skeleton-card.tall  { height: 110px; }
+
+  .skeleton-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .skeleton-row .skeleton-card { margin-bottom: 0; }
+
+  /* ── MODEL SWITCHER ── */
+  .model-switcher { display: flex; gap: 6px; }
+
+  .model-btn {
+    padding: 5px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .model-btn:hover { background: var(--hover); color: var(--text); }
+
+  .model-btn.active-blue   { background: rgba(59,130,246,0.15); border-color: #3b82f6; color: #93c5fd;  font-weight: 700; }
+  .model-btn.active-purple { background: rgba(124,58,237,0.15); border-color: #7c3aed; color: #c4b5fd; font-weight: 700; }
+  .model-btn.active-green  { background: rgba(5,150,105,0.15);  border-color: #059669; color: #6ee7b7;  font-weight: 700; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(8px);
+    background: #1c1c1c;
+    border: 1px solid #3a3a3a;
+    color: #e2e8f0;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 1000;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ── LEFT: CHAT ── -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <h1>E-Commerce Support Agent</h1>
+          <p>AI-powered customer support</p>
+        </div>
+        <div class="model-switcher">
+          <button class="model-btn" id="btn-claude" onclick="switchModel('claude-sonnet-4-6')">🔵 Claude</button>
+          <button class="model-btn" id="btn-ollama" onclick="switchModel('ollama/llama3.2')">🟣 Ollama</button>
+          <button class="model-btn" id="btn-gemini" onclick="switchModel('gemini/gemini-2.5-flash')">🟢 Gemini</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="quickAction('refund')">Refund an order</button>
+      <button class="quick-btn" onclick="quickAction('cancel')">Cancel an order</button>
+      <button class="quick-btn" onclick="quickAction('reorder')">Reorder an item</button>
+      <button class="quick-btn" onclick="quickAction('track')">Track an order</button>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="empty-chat" id="emptyChat">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <p>Ask about an order to get started.</p>
+      </div>
+    </div>
+
+    <div class="input-row">
+      <input
+        id="userInput"
+        type="text"
+        placeholder="e.g. I need to refund order abc-123…"
+        onkeydown="if(event.key==='Enter') sendMessage()"
+        autocomplete="off"
+      />
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: METRICS ── -->
+  <div class="metrics-panel">
+    <div class="metrics-header">
+      <h2>Session Metrics</h2>
+    </div>
+
+    <div class="metrics-scroll" id="metricsScroll">
+      <div class="empty-metrics" id="emptyMetrics">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+          <path d="M6 8h.01M9 8h6M6 11h.01M9 11h4"/>
+        </svg>
+        <p>Run a request to see metrics</p>
+      </div>
+      <div id="metricsContent" style="display:none"></div>
+    </div>
+
+    <div class="history-section" id="historySection" style="display:none">
+      <div class="history-title">Recent Sessions</div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const QUICK_TEMPLATES = {
+    refund:  'I need to refund order ',
+    cancel:  'Please cancel order ',
+    reorder: 'I would like to reorder from order ',
+    track:   'Can you look up order ',
+  };
+
+  let isRunning = false;
+  let sessionHistory = [];
+
+  function quickAction(type) {
+    const input = document.getElementById('userInput');
+    input.value = QUICK_TEMPLATES[type];
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  function setRunning(state) {
+    isRunning = state;
+    document.getElementById('userInput').disabled = state;
+    document.getElementById('sendBtn').disabled = state;
+    document.getElementById('sendBtn').textContent = state ? '…' : 'Send';
+    document.querySelectorAll('.quick-btn').forEach(b => b.disabled = state);
+  }
+
+  /* ── MESSAGES ── */
+
+  function clearEmpty() {
+    const e = document.getElementById('emptyChat');
+    if (e) e.remove();
+  }
+
+  function appendMessage(html, type) {
+    clearEmpty();
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = `message ${type}`;
+    div.innerHTML = html;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  function appendUser(text) {
+    appendMessage(`
+      <div class="bubble">${esc(text)}</div>
+      <div class="avatar">YOU</div>
+    `, 'user');
+  }
+
+  function appendAgent(text) {
+    appendMessage(`
+      <div class="avatar">AI</div>
+      <div class="bubble">${md(text)}</div>
+    `, 'agent');
+  }
+
+  function appendError(text) {
+    appendMessage(`
+      <div class="avatar">AI</div>
+      <div class="bubble error">${esc(text)}</div>
+    `, 'agent');
+  }
+
+  function showTyping() {
+    return appendMessage(`
+      <div class="avatar">AI</div>
+      <div class="bubble typing-indicator">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      </div>
+    `, 'agent');
+  }
+
+  /* ── METRICS ── */
+
+  function showSkeleton() {
+    document.getElementById('emptyMetrics').style.display = 'none';
+    const mc = document.getElementById('metricsContent');
+    mc.style.display = 'block';
+    mc.innerHTML = `
+      <div class="skeleton-row">
+        <div class="skeleton-card short"></div>
+        <div class="skeleton-card short"></div>
+      </div>
+      <div class="skeleton-card short"></div>
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card tall"></div>
+      <div class="skeleton-row">
+        <div class="skeleton-card short"></div>
+        <div class="skeleton-card short"></div>
+      </div>`;
+  }
+
+  function renderMetrics(data, status) {
+    document.getElementById('emptyMetrics').style.display = 'none';
+    const mc = document.getElementById('metricsContent');
+    mc.style.display = 'block';
+
+    const secs = (data.total_ms / 1000).toFixed(1) + 's';
+    const cost = '$' + data.cost_usd.toFixed(6);
+    const total = data.tokens || 1;
+    const inPct  = Math.round((data.input_tokens  / total) * 100);
+    const outPct = Math.round((data.output_tokens / total) * 100);
+
+    const traceHtml = data.steps.length
+      ? data.steps.map((s, i) => `
+          <div class="trace-step">
+            <span class="step-num">${i + 1}.</span>
+            <span class="step-tool">${esc(s.tool)}</span>
+            <span class="step-ms">${s.tool_ms != null ? s.tool_ms + 'ms' : '—'}</span>
+          </div>`).join('')
+      : '<span class="no-trace">No tool calls</span>';
+
+    mc.innerHTML = `
+      <div class="metric-card" style="--delay:0ms">
+        <div class="metric-label">Agent</div>
+        <div class="metric-value" style="margin-top:2px">
+          <span class="agent-badge"><span class="agent-dot"></span>${esc(data.agent_used || '—')}</span>
+        </div>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-card" style="--delay:40ms">
+          <div class="metric-label">Status</div>
+          <div class="metric-value">
+            <span class="badge ${status === 'completed' ? 'badge-success' : 'badge-error'}">${status}</span>
+          </div>
+        </div>
+        <div class="metric-card" style="--delay:80ms">
+          <div class="metric-label">Total Time</div>
+          <div class="metric-value mono">${secs}</div>
+        </div>
+      </div>
+
+      <div class="metric-card" style="--delay:120ms">
+        <div class="metric-label">Total Cost</div>
+        <div class="metric-value mono">${cost}</div>
+      </div>
+
+      <div class="metric-card" style="--delay:160ms">
+        <div class="metric-label">
+          Token Usage
+          <span class="metric-sub">${data.tokens.toLocaleString()} total</span>
+        </div>
+        <div class="token-bars">
+          <div class="token-bar-row">
+            <div class="token-bar-label">Input <span>${(data.input_tokens||0).toLocaleString()}</span></div>
+            <div class="token-track"><div class="token-fill input" style="width:${inPct}%"></div></div>
+          </div>
+          <div class="token-bar-row">
+            <div class="token-bar-label">Output <span>${(data.output_tokens||0).toLocaleString()}</span></div>
+            <div class="token-track"><div class="token-fill output" style="width:${outPct}%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="metric-card" style="--delay:200ms">
+        <div class="metric-label">Tool Call Trace</div>
+        <div class="trace-list">${traceHtml}</div>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-card" style="--delay:240ms">
+          <div class="metric-label">LLM Calls</div>
+          <div class="metric-value">${data.llm_calls ?? '—'}</div>
+        </div>
+        <div class="metric-card" style="--delay:280ms">
+          <div class="metric-label">Session ID</div>
+          <div class="metric-value mono small">${data.session_id.substring(0, 8)}…</div>
+        </div>
+      </div>`;
+  }
+
+  function renderMetricsError(msg) {
+    document.getElementById('emptyMetrics').style.display = 'none';
+    const mc = document.getElementById('metricsContent');
+    mc.style.display = 'block';
+    mc.innerHTML = `
+      <div class="metric-card" style="border-color:#5a1a1a">
+        <div class="metric-label" style="color:#ef4444">Error</div>
+        <div style="font-size:12px;color:#fca5a5;margin-top:4px">${esc(msg)}</div>
+      </div>`;
+  }
+
+  /* ── HISTORY ── */
+
+  function addToHistory(data, status) {
+    sessionHistory.unshift({ data, status, ts: Date.now() });
+    if (sessionHistory.length > 5) sessionHistory.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const section = document.getElementById('historySection');
+    const list = document.getElementById('historyList');
+    if (!sessionHistory.length) { section.style.display = 'none'; return; }
+    section.style.display = 'block';
+    list.innerHTML = sessionHistory.map(({ data, status }) => `
+      <div class="history-item">
+        <span class="history-dot ${status === 'completed' ? 'ok' : 'err'}"></span>
+        <span class="history-id">${data.session_id.substring(0, 18)}…</span>
+        <span class="history-cost">$${data.cost_usd.toFixed(5)}</span>
+        <span class="history-time">${(data.total_ms / 1000).toFixed(1)}s</span>
+      </div>`).join('');
+  }
+
+  /* ── SEND ── */
+
+  async function sendMessage() {
+    const input = document.getElementById('userInput');
+    const message = input.value.trim();
+    if (!message || isRunning) return;
+
+    input.value = '';
+    setRunning(true);
+    appendUser(message);
+    const typingEl = showTyping();
+    showSkeleton();
+
+    try {
+      const res = await fetch('/agent/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+
+      typingEl.remove();
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      appendAgent(data.result);
+      renderMetrics(data, 'completed');
+      addToHistory(data, 'completed');
+    } catch (err) {
+      typingEl.remove();
+      appendError('Error: ' + err.message);
+      renderMetricsError(err.message);
+      addToHistory({ session_id: '00000000-0000-0000-0000-000000000000', cost_usd: 0, total_ms: 0 }, 'failed');
+    } finally {
+      setRunning(false);
+      document.getElementById('userInput').focus();
+    }
+  }
+
+  /* ── UTILS ── */
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function md(text) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/\n/g, '<br>');
+  }
+
+  /* ── MODEL SWITCHER ── */
+
+  const MODEL_CONFIG = {
+    'claude-sonnet-4-6':       { label: 'Claude Sonnet 4.6', btnId: 'btn-claude', cls: 'active-blue'   },
+    'ollama/llama3.2':         { label: 'Ollama Llama 3.2',  btnId: 'btn-ollama', cls: 'active-purple' },
+    'gemini/gemini-2.5-flash': { label: 'Gemini 2.5 Flash',  btnId: 'btn-gemini', cls: 'active-green'  },
+  };
+
+  let activeModel = 'claude-sonnet-4-6';
+
+  function updateModelButtons(model) {
+    activeModel = model;
+    document.querySelectorAll('.model-btn').forEach(b => {
+      b.className = 'model-btn';
+    });
+    const cfg = MODEL_CONFIG[model];
+    if (cfg) document.getElementById(cfg.btnId).classList.add(cfg.cls);
+  }
+
+  function showToast(msg) {
+    let toast = document.getElementById('toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'toast';
+      toast.className = 'toast';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.classList.add('visible');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.remove('visible'), 2000);
+  }
+
+  async function switchModel(model) {
+    try {
+      const res = await fetch('/switch-model', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model }),
+      });
+      if (!res.ok) throw new Error('Switch failed');
+      const data = await res.json();
+      updateModelButtons(data.model);
+      showToast(`Switched to ${data.label} ✅`);
+    } catch {
+      showToast('Switch failed ❌');
+    }
+  }
+
+  async function pollActiveModel() {
+    try {
+      const res = await fetch('/active-model');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.model !== activeModel) updateModelButtons(data.model);
+      }
+    } catch {}
+  }
+
+  // Sync button state on load and every 5 seconds
+  fetch('/active-model').then(r => r.json()).then(d => updateModelButtons(d.model)).catch(() => {});
+  setInterval(pollActiveModel, 5000);
+</script>
+</body>
+</html>
