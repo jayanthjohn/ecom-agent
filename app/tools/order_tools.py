@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+import newrelic.agent
 from app.db.database import db_cursor
 
 # ── Tool definitions ──────────────────────────────────────────────────────────
@@ -90,7 +91,8 @@ REORDER_TOOL_DEFS = [_LOOKUP_ORDER_DEF, _REORDER_DEF]
 
 def lookup_order(order_id: str) -> dict:
     with db_cursor() as cur:
-        cur.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,))
+        with newrelic.agent.DatastoreTrace('SQLite', 'orders', 'select'):
+            cur.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,))
         row = cur.fetchone()
     if not row:
         return {"error": f"Order {order_id} not found."}
@@ -99,10 +101,11 @@ def lookup_order(order_id: str) -> dict:
 
 def list_customer_orders(customer_name: str) -> dict:
     with db_cursor() as cur:
-        cur.execute(
-            "SELECT * FROM orders WHERE customer LIKE ? ORDER BY created_at DESC LIMIT 10",
-            (f"%{customer_name}%",),
-        )
+        with newrelic.agent.DatastoreTrace('SQLite', 'orders', 'select'):
+            cur.execute(
+                "SELECT * FROM orders WHERE customer LIKE ? ORDER BY created_at DESC LIMIT 10",
+                (f"%{customer_name}%",),
+            )
         rows = cur.fetchall()
     if not rows:
         return {"error": f"No orders found for customer '{customer_name}'."}
@@ -116,7 +119,8 @@ def refund_order(order_id: str) -> dict:
     if order["status"] != "delivered":
         return {"error": f"Cannot refund order with status '{order['status']}'. Only delivered orders can be refunded."}
     with db_cursor() as cur:
-        cur.execute("UPDATE orders SET status = 'refunded' WHERE order_id = ?", (order_id,))
+        with newrelic.agent.DatastoreTrace('SQLite', 'orders', 'update'):
+            cur.execute("UPDATE orders SET status = 'refunded' WHERE order_id = ?", (order_id,))
     return {"success": True, "order_id": order_id, "message": f"Refund processed for order {order_id}. Amount ${order['amount']:.2f} will be returned."}
 
 
@@ -127,7 +131,8 @@ def cancel_order(order_id: str) -> dict:
     if order["status"] != "pending":
         return {"error": f"Cannot cancel order with status '{order['status']}'. Only pending orders can be cancelled."}
     with db_cursor() as cur:
-        cur.execute("UPDATE orders SET status = 'cancelled' WHERE order_id = ?", (order_id,))
+        with newrelic.agent.DatastoreTrace('SQLite', 'orders', 'update'):
+            cur.execute("UPDATE orders SET status = 'cancelled' WHERE order_id = ?", (order_id,))
     return {"success": True, "order_id": order_id, "message": f"Order {order_id} has been cancelled."}
 
 
@@ -138,10 +143,11 @@ def reorder(order_id: str) -> dict:
     new_order_id = str(uuid.uuid4())
     now = datetime.utcnow().isoformat()
     with db_cursor() as cur:
-        cur.execute(
-            "INSERT INTO orders (order_id, customer, product, amount, status, created_at) VALUES (?,?,?,?,?,?)",
-            (new_order_id, order["customer"], order["product"], order["amount"], "pending", now),
-        )
+        with newrelic.agent.DatastoreTrace('SQLite', 'orders', 'insert'):
+            cur.execute(
+                "INSERT INTO orders (order_id, customer, product, amount, status, created_at) VALUES (?,?,?,?,?,?)",
+                (new_order_id, order["customer"], order["product"], order["amount"], "pending", now),
+            )
     return {
         "success": True,
         "new_order_id": new_order_id,

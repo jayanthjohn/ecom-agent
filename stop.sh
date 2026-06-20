@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stops Phoenix and FastAPI started by start.sh.
+# Stops Ollama, Phoenix, and FastAPI started by start.sh.
 # Works via PID file if present; falls back to port-based kill.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,10 +28,11 @@ if [ -f "$PID_FILE" ]; then
 fi
 
 # ── Port-based fallback ───────────────────────────────────────────────────────
-for port in 6006 8000; do
+for port in 6006 8000 11434; do
     case $port in
-        6006) svc="Phoenix" ;;
-        8000) svc="FastAPI" ;;
+        6006)  svc="Phoenix" ;;
+        8000)  svc="FastAPI" ;;
+        11434) svc="Ollama"  ;;
     esac
     pids=$(lsof -ti:$port 2>/dev/null)
     if [ -n "$pids" ]; then
@@ -40,6 +41,12 @@ for port in 6006 8000; do
         stopped=$((stopped + 1))
     fi
 done
+
+# ── Deactivate venv if active ─────────────────────────────────────────────────
+if [ -n "$VIRTUAL_ENV" ]; then
+    info "Deactivating venv..."
+    deactivate 2>/dev/null || true
+fi
 
 # ── Result ───────────────────────────────────────────────────────────────────
 echo ""

@@ -1,4 +1,3 @@
-cat > .gitignore << 'EOF'
 .env
 __pycache__/
 *.pyc
@@ -6,7 +5,10 @@ __pycache__/
 .venv/
 venv/
 *.db
+*.db-shm
+*.db-wal
 .DS_Store
 *.log
 phoenix_data/
-EOF
+.pids
+newrelic.ini
