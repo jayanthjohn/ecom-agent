@@ -1,3 +1,6 @@
+import newrelic.agent
+newrelic.agent.initialize('newrelic.ini')
+
 import json
 import os
 from contextlib import asynccontextmanager

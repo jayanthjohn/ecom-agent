@@ -3,8 +3,10 @@ import time
 from pathlib import Path
 
 import litellm
+import newrelic.agent
 from opentelemetry import trace
 from openinference.semconv.trace import SpanAttributes, OpenInferenceSpanKindValues
+from app.agents.llm_tracing import llm_endpoint, record_llm_attributes
 
 MAX_ITERATIONS = 10
 _CHAIN = OpenInferenceSpanKindValues.CHAIN.value
@@ -42,12 +44,14 @@ class BaseAgent:
             llm_calls = 0
 
             for _ in range(MAX_ITERATIONS):
-                response = litellm.completion(
-                    model=model,
-                    messages=messages,
-                    tools=self.tool_defs,
-                    tool_choice="auto",
-                )
+                with newrelic.agent.ExternalTrace('litellm', llm_endpoint(model), 'POST'):
+                    response = litellm.completion(
+                        model=model,
+                        messages=messages,
+                        tools=self.tool_defs,
+                        tool_choice="auto",
+                    )
+                record_llm_attributes(model, response)
                 llm_calls += 1
 
                 if response.usage:

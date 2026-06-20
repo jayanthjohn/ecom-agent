@@ -4,8 +4,10 @@ import uuid
 from pathlib import Path
 
 import litellm
+import newrelic.agent
 from opentelemetry import trace
 from openinference.semconv.trace import SpanAttributes, OpenInferenceSpanKindValues
+from app.agents.llm_tracing import llm_endpoint, record_llm_attributes
 
 from app.agents.refund_agent  import refund_agent
 from app.agents.cancel_agent  import cancel_agent
@@ -41,13 +43,15 @@ def _triage(user_message: str, session_id: str, model: str) -> str:
         span.set_attribute(SpanAttributes.SESSION_ID, session_id)
         span.set_attribute(SpanAttributes.INPUT_VALUE, user_message)
 
-        response = litellm.completion(
-            model=model,
-            messages=[
-                {"role": "system", "content": TRIAGE_PROMPT},
-                {"role": "user",   "content": user_message},
-            ],
-        )
+        with newrelic.agent.ExternalTrace('litellm', llm_endpoint(model), 'POST'):
+            response = litellm.completion(
+                model=model,
+                messages=[
+                    {"role": "system", "content": TRIAGE_PROMPT},
+                    {"role": "user",   "content": user_message},
+                ],
+            )
+        record_llm_attributes(model, response)
         decision = (response.choices[0].message.content or "").strip().lower()
 
         for key in AGENT_REGISTRY:
