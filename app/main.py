@@ -26,6 +26,9 @@ except Exception as e:
     print(f"[warning] Phoenix observability not available: {e}")
     PHOENIX_ENABLED = False
 
+from app.observability.deepeval_tracing import install as install_inapp_tracing
+install_inapp_tracing()  # monkeypatch trace_manager.post_trace -> inapp_traces.jsonl
+
 from app.db.seed import seed_orders
 from app.agents.orchestrator import run_agent
 

@@ -1,5 +1,8 @@
 import uuid
 from datetime import datetime
+
+from deepeval.tracing import observe
+
 from app.db.database import db_cursor
 
 # ── Tool definitions ──────────────────────────────────────────────────────────
@@ -88,6 +91,7 @@ REORDER_TOOL_DEFS = [_LOOKUP_ORDER_DEF, _REORDER_DEF]
 
 # ── Implementations ───────────────────────────────────────────────────────────
 
+@observe(type="tool")
 def lookup_order(order_id: str) -> dict:
     with db_cursor() as cur:
         cur.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,))
@@ -97,6 +101,7 @@ def lookup_order(order_id: str) -> dict:
     return dict(row)
 
 
+@observe(type="tool")
 def list_customer_orders(customer_name: str) -> dict:
     with db_cursor() as cur:
         cur.execute(
@@ -109,6 +114,7 @@ def list_customer_orders(customer_name: str) -> dict:
     return {"orders": [dict(r) for r in rows], "count": len(rows)}
 
 
+@observe(type="tool")
 def refund_order(order_id: str) -> dict:
     order = lookup_order(order_id)
     if "error" in order:
@@ -120,6 +126,7 @@ def refund_order(order_id: str) -> dict:
     return {"success": True, "order_id": order_id, "message": f"Refund processed for order {order_id}. Amount ${order['amount']:.2f} will be returned."}
 
 
+@observe(type="tool")
 def cancel_order(order_id: str) -> dict:
     order = lookup_order(order_id)
     if "error" in order:
@@ -131,6 +138,7 @@ def cancel_order(order_id: str) -> dict:
     return {"success": True, "order_id": order_id, "message": f"Order {order_id} has been cancelled."}
 
 
+@observe(type="tool")
 def reorder(order_id: str) -> dict:
     order = lookup_order(order_id)
     if "error" in order:

@@ -9,3 +9,4 @@ opentelemetry-sdk
 opentelemetry-exporter-otlp
 requests>=2.31.0
 google-generativeai>=0.5.0
+deepeval==4.0.6  # pinned exactly: in-app tracing uses internal APIs (see app/observability/deepeval_tracing.py)

@@ -9,4 +9,6 @@ venv/
 .DS_Store
 *.log
 phoenix_data/
+traces/
+inapp_traces.jsonl
 EOF

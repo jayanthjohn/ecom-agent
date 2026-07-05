@@ -6,6 +6,9 @@ import litellm
 from opentelemetry import trace
 from openinference.semconv.trace import SpanAttributes, OpenInferenceSpanKindValues
 
+from deepeval.tracing import observe, update_current_span
+from app.observability.deepeval_tracing import traced_completion
+
 MAX_ITERATIONS = 10
 _CHAIN = OpenInferenceSpanKindValues.CHAIN.value
 _TOOL  = OpenInferenceSpanKindValues.TOOL.value
@@ -24,7 +27,11 @@ class BaseAgent:
         self.tool_handlers = tool_handlers
         self._tracer = trace.get_tracer(name)
 
+    @observe(type="agent")
     def run(self, user_message: str, session_id: str, model: str = "claude-sonnet-4-6") -> dict:
+        # Name this deepeval agent span after the specialist (e.g. refund-agent)
+        # and set its input; output/metadata are filled in at each return below.
+        update_current_span(name=self.name, input=user_message)
         with self._tracer.start_as_current_span(self.name) as span:
             span.set_attribute(_SK, _CHAIN)
             span.set_attribute(SpanAttributes.SESSION_ID, session_id)
@@ -42,7 +49,7 @@ class BaseAgent:
             llm_calls = 0
 
             for _ in range(MAX_ITERATIONS):
-                response = litellm.completion(
+                response = traced_completion(
                     model=model,
                     messages=messages,
                     tools=self.tool_defs,
@@ -89,6 +96,20 @@ class BaseAgent:
                     span.set_attribute("agent.llm_calls",    llm_calls)
                     span.set_attribute("agent.total_tokens", total_tokens)
                     span.set_attribute("agent.cost_usd",     round(total_cost, 6))
+                    update_current_span(
+                        output=final_text,
+                        metadata={
+                            "agent_used": self.name,
+                            "session_id": session_id,
+                            "model_id": model,
+                            "llm_calls": llm_calls,
+                            "total_tokens": total_tokens,
+                            "input_tokens": input_tokens,
+                            "output_tokens": output_tokens,
+                            "cost_usd": round(total_cost, 6),
+                            "tool_calls": [s["tool"] for s in steps],
+                        },
+                    )
                     return {
                         "result":        final_text,
                         "steps":         steps,
@@ -100,6 +121,18 @@ class BaseAgent:
                     }
 
             span.set_attribute(SpanAttributes.OUTPUT_VALUE, "Max iterations reached.")
+            update_current_span(
+                output="Max iterations reached without a final answer.",
+                metadata={
+                    "agent_used": self.name,
+                    "session_id": session_id,
+                    "model_id": model,
+                    "llm_calls": llm_calls,
+                    "total_tokens": total_tokens,
+                    "cost_usd": round(total_cost, 6),
+                    "tool_calls": [s["tool"] for s in steps],
+                },
+            )
             return {
                 "result":        "Max iterations reached without a final answer.",
                 "steps":         steps,

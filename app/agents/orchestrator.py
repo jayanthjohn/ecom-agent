@@ -7,6 +7,9 @@ import litellm
 from opentelemetry import trace
 from openinference.semconv.trace import SpanAttributes, OpenInferenceSpanKindValues
 
+from deepeval.tracing import observe, update_current_span
+from app.observability.deepeval_tracing import traced_completion
+
 from app.agents.refund_agent  import refund_agent
 from app.agents.cancel_agent  import cancel_agent
 from app.agents.reorder_agent import reorder_agent
@@ -41,7 +44,7 @@ def _triage(user_message: str, session_id: str, model: str) -> str:
         span.set_attribute(SpanAttributes.SESSION_ID, session_id)
         span.set_attribute(SpanAttributes.INPUT_VALUE, user_message)
 
-        response = litellm.completion(
+        response = traced_completion(
             model=model,
             messages=[
                 {"role": "system", "content": TRIAGE_PROMPT},
@@ -61,10 +64,15 @@ def _triage(user_message: str, session_id: str, model: str) -> str:
         return "lookup"
 
 
+@observe(type="agent")
 def run_agent(user_message: str) -> dict:
     session_id   = str(uuid.uuid4())
     start_ms     = time.time() * 1000
     active_model = _get_active_model()
+
+    # Top-level deepeval agent span for this request (parents triage-llm,
+    # specialist sub-agent, and its tool/llm spans).
+    update_current_span(name="orchestrator", input=user_message)
 
     with _tracer.start_as_current_span("orchestrator") as root:
         root.set_attribute(_SK, _CHAIN)
@@ -82,6 +90,19 @@ def run_agent(user_message: str) -> dict:
         root.set_attribute(SpanAttributes.OUTPUT_VALUE, agent_result["result"])
         root.set_attribute("orchestrator.total_tokens", agent_result["tokens"])
         root.set_attribute("orchestrator.cost_usd",     agent_result["cost_usd"])
+
+    update_current_span(
+        output=agent_result["result"],
+        metadata={
+            "session_id": session_id,
+            "model_id": active_model,
+            "routed_to": agent.name,
+            "triage_decision": agent_key,
+            "total_tokens": agent_result["tokens"],
+            "cost_usd": agent_result["cost_usd"],
+            "llm_calls": agent_result["llm_calls"] + 1,
+        },
+    )
 
     elapsed_ms = (time.time() * 1000) - start_ms
     return {
